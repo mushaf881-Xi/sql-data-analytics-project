@@ -186,9 +186,9 @@ sql-data-analytics-project/
 ├── datasets/
 │   ├── DataWarehouseAnalytics.bak     # SQL Server backup (ready-made database)
 │   └── flat-files/                    # CSV source data
-│       ├── gold.dim_customers.csv
-│       ├── gold.dim_products.csv
-│       └── gold.fact_sales.csv
+│       ├── dim_customers.csv
+│       ├── dim_products.csv
+│       └── fact_sales.csv
 ├── docs/
 │   ├── index.html                     # Interactive dashboard (GitHub Pages)
 │   ├── Project Roadmap.pdf
