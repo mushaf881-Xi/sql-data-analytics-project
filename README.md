@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/36559095/README.md)
 <div align="center">
 
 # 📊 Retail Sales Analysis with SQL
@@ -90,7 +89,7 @@ erDiagram
 | `dim_customers` | 18,484 | customer |
 | `dim_products` | 295 | product |
 
-The CSV files are in [`datasets/`](datasets/).
+The CSV files are in the repository root: [`fact_sales.csv`](fact_sales.csv), [`dim_customers.csv`](dim_customers.csv) and [`dim_products.csv`](dim_products.csv).
 
 ---
 
@@ -117,10 +116,9 @@ sql-data-analytics-project/
 │   └── sales_analysis.sql      # all six analyses + the customer report view
 ├── docs/
 │   └── index.html              # interactive dashboard (GitHub Pages)
-├── datasets/
-│   ├── gold.dim_customers.csv
-│   ├── gold.dim_products.csv
-│   └── gold.fact_sales.csv
+├── dim_customers.csv
+├── dim_products.csv
+├── fact_sales.csv
 ├── LICENSE
 └── README.md
 ```
@@ -130,7 +128,7 @@ sql-data-analytics-project/
 ## 🚀 How to run
 
 1. Install **SQL Server** (2022 or later for `DATETRUNC`) and **SSMS**.
-2. Create a database and import the three CSV files in [`datasets/`](datasets/) as tables named `fact_sales`, `dim_customers` and `dim_products`.
+2. Create a database and import the three CSV files in the repository root as tables named `fact_sales`, `dim_customers` and `dim_products`.
 3. Open [`sql/sales_analysis.sql`](sql/sales_analysis.sql), change the `USE` line to your database name, and run it.
 
 ---
