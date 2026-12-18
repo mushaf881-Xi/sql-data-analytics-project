@@ -1,1 +1,275 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Retail Sales Analysis Dashboard: SQL Project</title>
+<meta name="claude:search" content="Interactive dashboard of a SQL Server sales analysis project on a bike retailer dataset. Readers switch metrics on a monthly trend chart, view running totals, explore year-over-year product performance, category share, cost and customer segments, age groups and recency,. White cards with blue charts and a dark mode.">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+.viz-root{color-scheme:light;--bg:#f6f7f9;--surface-1:#fff;--border:#e3e5e8;--text-primary:#191919;--text-secondary:#666;--grid:#ececec;--s1:#257de0;--s2:#f47230;--s3:#00b894;--accent:#257de0;--chip:#eef4fd;--good:#0a7d3a;--bad:#b42318}
+@media (prefers-color-scheme: dark){:root:where(:not([data-theme="light"])) .viz-root{color-scheme:dark;--bg:#111214;--surface-1:#191919;--border:#2c2e31;--text-primary:#efefef;--text-secondary:#9c9c9c;--grid:#2a2a2a;--s1:#338ced;--s2:#e76624;--s3:#00a888;--accent:#338ced;--chip:#1d2a3a;--good:#4cc77f;--bad:#ff8a80}}
+:root[data-theme="dark"] .viz-root{color-scheme:dark;--bg:#111214;--surface-1:#191919;--border:#2c2e31;--text-primary:#efefef;--text-secondary:#9c9c9c;--grid:#2a2a2a;--s1:#338ced;--s2:#e76624;--s3:#00a888;--accent:#338ced;--chip:#1d2a3a;--good:#4cc77f;--bad:#ff8a80}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;min-width:0}
+body{margin:0}
+.viz-root{background:var(--bg);color:var(--text-primary);font:15px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100vh}
+.wrap{max-width:1180px;margin:0 auto;padding:32px 20px 64px}
+header.hero{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;align-items:flex-end}
+h1{font-size:30px;line-height:1.2;margin:0 0 6px}
+h2{font-size:20px;margin:0 0 4px}
+.sub{color:var(--text-secondary);margin:0}
+.muted{color:var(--text-secondary);font-size:13px}
+a{color:var(--accent)}
+.toggle{border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);border-radius:8px;padding:6px 12px;cursor:pointer;font:inherit;font-size:13px}
+nav.toc{display:flex;gap:8px;flex-wrap:wrap;margin:18px 0 26px}
+nav.toc a{font-size:13px;text-decoration:none;background:var(--chip);padding:5px 11px;border-radius:999px;color:var(--text-primary)}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;margin-bottom:28px}
+.kpi{background:var(--surface-1);border:1px solid var(--border);border-radius:12px;padding:14px 16px}
+.kpi .v{font-size:26px;font-weight:650;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:12px;color:var(--text-secondary);text-transform:uppercase;letter-spacing:.04em}
+.kpi .n{font-size:12px;color:var(--text-secondary);margin-top:2px}
+section{margin:0 0 24px}
+.card{background:var(--surface-1);border:1px solid var(--border);border-radius:14px;padding:18px 20px}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media (max-width:860px){.grid2{grid-template-columns:minmax(0,1fr)}}
+.step{display:inline-block;font-size:11px;font-weight:600;color:var(--accent);margin-bottom:2px}
+.insight{border-left:3px solid var(--accent);padding:2px 0 2px 12px;margin:10px 0 14px;font-size:14px}
+.controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0 12px}
+.seg{display:inline-flex;border:1px solid var(--border);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:transparent;color:var(--text-primary);padding:6px 11px;font:inherit;font-size:13px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff}
+select,input[type=search]{border:1px solid var(--border);background:var(--surface-1);color:var(--text-primary);border-radius:8px;padding:6px 10px;font:inherit;font-size:14px}
+.chart{position:relative;height:300px}
+.chart.tall{height:340px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--text-secondary);margin-top:8px}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+details.tv{margin-top:10px}
+details.tv summary{cursor:pointer;font-size:13px;color:var(--text-secondary)}
+table{width:100%;border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 8px;border-bottom:1px solid var(--border);text-align:left}
+th{color:var(--text-secondary);font-weight:600;font-size:12px}
+td.r,th.r{text-align:right}
+.scroll{max-height:420px;overflow:auto}
+.pill{display:inline-block;font-size:11px;padding:1px 8px;border-radius:999px;background:var(--chip)}
+.up{color:var(--good);font-weight:600}.down{color:var(--bad);font-weight:600}
+.ba{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin:12px 0 16px}
+.ba>div{border:1px solid var(--border);border-radius:10px;padding:12px 14px}
+.ba .t{font-size:12px;color:var(--text-secondary)}
+.ba .x{font-size:14px;margin-top:4px}
+.ba b{font-size:18px}
+ol.fixes{padding-left:20px;margin:6px 0}ol.fixes li{margin-bottom:6px;font-size:14px}
+code{font-family:ui-monospace,Consolas,monospace;font-size:12.5px;background:var(--chip);padding:1px 5px;border-radius:4px}
+footer{color:var(--text-secondary);font-size:13px;margin-top:36px}
+</style>
+</head>
+<body>
+<div class="viz-root">
+<div class="wrap">
+  <header class="hero">
+    <div>
+      <h1>2013 sales nearly tripled, and 9% of customers bring 37% of revenue</h1>
+      <p class="sub">Results of my SQL Server analysis of a bike retailer's sales, Dec 2010 – Jan 2014: 60,398 sales lines, 18,484 customers, 295 products. Every number comes from <a href="https://github.com/mushaf881-Xi/sql-data-analytics-project/blob/main/sql/sales_analysis.sql">my SQL script</a>.</p>
+    </div>
+    <button class="toggle" id="themeBtn" type="button">Toggle dark mode</button>
+  </header>
+  <nav class="toc">
+    <a href="#trend">1 · Trends</a><a href="#cumulative">2 · Cumulative</a><a href="#yoy">3 · Year over year</a>
+    <a href="#share">4 · Category share</a><a href="#segments">5 · Segments</a><a href="#report">6 · Customer report</a>
+  </nav>
+
+  <div class="kpis" id="kpis"></div>
+
+  <section id="trend" class="card">
+    <span class="step">ANALYSIS 1 · CHANGE OVER TIME</span>
+    <h2>Monthly sales and customers</h2>
+    <div class="insight" id="trendInsight"></div>
+    <div class="controls">
+      <div class="seg" id="metricSeg" role="group" aria-label="Metric">
+        <button data-k="sales" aria-pressed="true">Revenue</button>
+        <button data-k="cust" aria-pressed="false">Customers</button>
+      </div>
+      <div class="seg" id="viewSeg" role="group" aria-label="View">
+        <button data-k="monthly" aria-pressed="true">Monthly</button>
+        <button data-k="running" aria-pressed="false">Running total</button>
+      </div>
+    </div>
+    <div class="chart tall"><canvas id="trendChart" aria-label="Monthly trend chart"></canvas></div>
+    <p class="muted">Dec 2010 and Jan 2014 are partial months.</p>
+    <details class="tv"><summary>Show as table</summary><div class="scroll"><table id="trendTable"></table></div></details>
+  </section>
+
+  <section id="cumulative" class="card">
+    <span class="step">ANALYSIS 2 · CUMULATIVE</span>
+    <h2>Yearly sales, running total and average price</h2>
+    <div class="insight">Average price per sales line fell from <b>3,193</b> (2011) to <b>310</b> (2013) as cheaper accessories and clothing arrived, yet yearly revenue still rose to <b>16.3M</b>.</div>
+    <div class="scroll"><table id="yearTable"></table></div>
+  </section>
+
+  <section id="yoy" class="card">
+    <span class="step">ANALYSIS 3 · PERFORMANCE (YEAR OVER YEAR)</span>
+    <h2>How each product did against its previous year</h2>
+    <div class="insight">In 2013, <b>62 products grew</b> and only 3 declined; 37 products sold for the first time. Every 2014 "decrease" is because 2014 has only January.</div>
+    <div class="chart" style="height:260px"><canvas id="yoyChart" aria-label="Products by year-over-year change"></canvas></div>
+    <div class="legend"><span><i style="background:var(--s1)"></i>Increase</span><span><i style="background:var(--s2)"></i>Decrease</span><span><i style="background:var(--s3)"></i>First year</span></div>
+    <h3 style="margin:18px 0 0;font-size:15px">Product explorer</h3>
+    <div class="controls">
+      <input type="search" id="pSearch" placeholder="Search product…" aria-label="Search products">
+      <select id="pYear" aria-label="Year"><option value="">All years</option></select>
+      <select id="pChange" aria-label="Change"><option value="">All changes</option><option>Increase</option><option>Decrease</option><option>First Year</option></select>
+      <span class="muted" id="pCount"></span>
+    </div>
+    <div class="scroll"><table id="pTable"></table></div>
+  </section>
+
+  <section class="grid2">
+    <div class="card" id="share">
+      <span class="step">ANALYSIS 4 · PART TO WHOLE</span>
+      <h2>Share of total sales by category</h2>
+      <div class="insight">Bikes bring <b id="bikePct"></b> of all revenue. Accessories and clothing together are under 4%.</div>
+      <div class="chart" style="height:220px"><canvas id="catChart" aria-label="Category share chart"></canvas></div>
+    </div>
+    <div class="card">
+      <span class="step">ANALYSIS 5 · SEGMENTATION</span>
+      <h2>Products by cost range</h2>
+      <div class="insight">Most products are low-cost: <b>211 of 295</b> cost 500 or less.</div>
+      <div class="chart" style="height:220px"><canvas id="costChart" aria-label="Products by cost range"></canvas></div>
+    </div>
+  </section>
+
+  <section id="segments" class="card">
+    <span class="step">ANALYSIS 5 · SEGMENTATION</span>
+    <h2>Customer segments</h2>
+    <p class="muted">VIP: 12+ months of history and spending over 5,000 · Regular: 12+ months, 5,000 or less · New: under 12 months</p>
+    <div class="insight" id="segInsight"></div>
+    <div class="scroll"><table id="segTable"></table></div>
+  </section>
+
+  <section id="report" class="grid2">
+    <div class="card">
+      <span class="step">ANALYSIS 6 · CUSTOMER REPORT</span>
+      <h2>Revenue by age group</h2>
+      <div class="controls"><div class="seg" id="ageSeg" role="group" aria-label="Age metric"><button data-k="sales" aria-pressed="true">Revenue</button><button data-k="n" aria-pressed="false">Customers</button></div></div>
+      <div class="chart" style="height:240px"><canvas id="ageChart" aria-label="Age group chart"></canvas></div>
+      <p class="muted">Age as of 28 Jan 2014, the last date in the data.</p>
+    </div>
+    <div class="card">
+      <span class="step">ANALYSIS 6 · CUSTOMER REPORT</span>
+      <h2>Months since last order (recency)</h2>
+      <div class="chart" style="height:240px;margin-top:52px"><canvas id="recChart" aria-label="Recency chart"></canvas></div>
+      <p class="muted">97% of customers bought within the last 12 months of the data.</p>
+    </div>
+  </section>
+
+
+  <footer>
+    Dataset and course structure: <a href="https://www.youtube.com/@datawithbaraa">Data With Baraa</a> SQL Data Analytics course (MIT License). Analysis and dashboard by <a href="https://github.com/mushaf881-Xi">@mushaf881-Xi</a>. Amounts are in the dataset's currency units.
+  </footer>
+</div>
+</div>
+<script>
+{
+const D = {"monthly":[{"m":"2010-12","sales":43419.0,"cust":14},{"m":"2011-01","sales":469795.0,"cust":144},{"m":"2011-02","sales":466307.0,"cust":144},{"m":"2011-03","sales":485165.0,"cust":150},{"m":"2011-04","sales":502042.0,"cust":157},{"m":"2011-05","sales":561647.0,"cust":174},{"m":"2011-06","sales":737793.0,"cust":230},{"m":"2011-07","sales":596710.0,"cust":188},{"m":"2011-08","sales":614516.0,"cust":193},{"m":"2011-09","sales":603047.0,"cust":185},{"m":"2011-10","sales":708164.0,"cust":221},{"m":"2011-11","sales":660507.0,"cust":208},{"m":"2011-12","sales":669395.0,"cust":222},{"m":"2012-01","sales":495363.0,"cust":252},{"m":"2012-02","sales":506992.0,"cust":260},{"m":"2012-03","sales":373478.0,"cust":212},{"m":"2012-04","sales":400324.0,"cust":219},{"m":"2012-05","sales":358866.0,"cust":207},{"m":"2012-06","sales":555142.0,"cust":318},{"m":"2012-07","sales":444533.0,"cust":246},{"m":"2012-08","sales":523887.0,"cust":294},{"m":"2012-09","sales":486149.0,"cust":269},{"m":"2012-10","sales":535125.0,"cust":313},{"m":"2012-11","sales":537918.0,"cust":324},{"m":"2012-12","sales":624454.0,"cust":354},{"m":"2013-01","sales":857758.0,"cust":627},{"m":"2013-02","sales":771218.0,"cust":1373},{"m":"2013-03","sales":1049732.0,"cust":1631},{"m":"2013-04","sales":1045860.0,"cust":1564},{"m":"2013-05","sales":1284456.0,"cust":1719},{"m":"2013-06","sales":1642948.0,"cust":1948},{"m":"2013-07","sales":1371595.0,"cust":1796},{"m":"2013-08","sales":1545910.0,"cust":1898},{"m":"2013-09","sales":1447324.0,"cust":1832},{"m":"2013-10","sales":1673261.0,"cust":2073},{"m":"2013-11","sales":1780688.0,"cust":2036},{"m":"2013-12","sales":1874128.0,"cust":2133},{"m":"2014-01","sales":45642.0,"cust":834}],"yearly":[{"y":2010,"sales":43419.0,"cust":14,"avg_price":3101.4},{"y":2011,"sales":7075088.0,"cust":2216,"avg_price":3192.7},{"y":2012,"sales":5842231.0,"cust":3255,"avg_price":1719.8},{"y":2013,"sales":16344878.0,"cust":17427,"avg_price":309.7},{"y":2014,"sales":45642.0,"cust":834,"avg_price":23.2}],"yoy":[{"yr":2012,"product_name":"AWC Logo Cap","s":72.0,"avg_s":6570.0,"py":null},{"yr":2013,"product_name":"AWC Logo Cap","s":18891.0,"avg_s":6570.0,"py":72.0},{"yr":2014,"product_name":"AWC Logo Cap","s":747.0,"avg_s":6570.0,"py":18891.0},{"yr":2012,"product_name":"All-Purpose Bike Stand","s":159.0,"avg_s":13197.0,"py":null},{"yr":2013,"product_name":"All-Purpose Bike Stand","s":37683.0,"avg_s":13197.0,"py":159.0},{"yr":2014,"product_name":"All-Purpose Bike Stand","s":1749.0,"avg_s":13197.0,"py":37683.0},{"yr":2013,"product_name":"Bike Wash - Dissolver","s":6960.0,"avg_s":3636.0,"py":null},{"yr":2014,"product_name":"Bike Wash - Dissolver","s":312.0,"avg_s":3636.0,"py":6960.0},{"yr":2013,"product_name":"Classic Vest- L","s":11968.0,"avg_s":6240.0,"py":null},{"yr":2014,"product_name":"Classic Vest- L","s":512.0,"avg_s":6240.0,"py":11968.0},{"yr":2013,"product_name":"Classic Vest- M","s":11840.0,"avg_s":6368.0,"py":null},{"yr":2014,"product_name":"Classic Vest- M","s":896.0,"avg_s":6368.0,"py":11840.0},{"yr":2012,"product_name":"Classic Vest- S","s":64.0,"avg_s":3648.0,"py":null},{"yr":2013,"product_name":"Classic Vest- S","s":10368.0,"avg_s":3648.0,"py":64.0},{"yr":2014,"product_name":"Classic Vest- S","s":512.0,"avg_s":3648.0,"py":10368.0},{"yr":2012,"product_name":"Fender Set - Mountain","s":110.0,"avg_s":15554.0,"py":null},{"yr":2013,"product_name":"Fender Set - Mountain","s":44484.0,"avg_s":15554.0,"py":110.0},{"yr":2014,"product_name":"Fender Set - Mountain","s":2068.0,"avg_s":15554.0,"py":44484.0},{"yr":2012,"product_name":"HL Mountain Tire","s":140.0,"avg_s":16287.0,"py":null},{"yr":2013,"product_name":"HL Mountain Tire","s":46935.0,"avg_s":16287.0,"py":140.0},{"yr":2014,"product_name":"HL Mountain Tire","s":1785.0,"avg_s":16287.0,"py":46935.0},{"yr":2012,"product_name":"HL Road Tire","s":132.0,"avg_s":9438.0,"py":null},{"yr":2013,"product_name":"HL Road Tire","s":26532.0,"avg_s":9438.0,"py":132.0},{"yr":2014,"product_name":"HL Road Tire","s":1650.0,"avg_s":9438.0,"py":26532.0},{"yr":2012,"product_name":"Half-Finger Gloves- L","s":24.0,"avg_s":3544.0,"py":null},{"yr":2013,"product_name":"Half-Finger Gloves- L","s":10248.0,"avg_s":3544.0,"py":24.0},{"yr":2014,"product_name":"Half-Finger Gloves- L","s":360.0,"avg_s":3544.0,"py":10248.0},{"yr":2012,"product_name":"Half-Finger Gloves- M","s":24.0,"avg_s":3992.0,"py":null},{"yr":2013,"product_name":"Half-Finger Gloves- M","s":11376.0,"avg_s":3992.0,"py":24.0},{"yr":2014,"product_name":"Half-Finger Gloves- M","s":576.0,"avg_s":3992.0,"py":11376.0},{"yr":2012,"product_name":"Half-Finger Gloves- S","s":24.0,"avg_s":3896.0,"py":null},{"yr":2013,"product_name":"Half-Finger Gloves- S","s":11064.0,"avg_s":3896.0,"py":24.0},{"yr":2014,"product_name":"Half-Finger Gloves- S","s":600.0,"avg_s":3896.0,"py":11064.0},{"yr":2013,"product_name":"Hitch Rack - 4-Bike","s":36840.0,"avg_s":19620.0,"py":null},{"yr":2014,"product_name":"Hitch Rack - 4-Bike","s":2400.0,"avg_s":19620.0,"py":36840.0},{"yr":2012,"product_name":"Hydration Pack - 70 oz.","s":110.0,"avg_s":13438.0,"py":null},{"yr":2013,"product_name":"Hydration Pack - 70 oz.","s":38940.0,"avg_s":13438.0,"py":110.0},{"yr":2014,"product_name":"Hydration Pack - 70 oz.","s":1265.0,"avg_s":13438.0,"py":38940.0},{"yr":2013,"product_name":"LL Mountain Tire","s":20125.0,"avg_s":10775.0,"py":null},{"yr":2014,"product_name":"LL Mountain Tire","s":1425.0,"avg_s":10775.0,"py":20125.0},{"yr":2012,"product_name":"LL Road Tire","s":105.0,"avg_s":7301.0,"py":null},{"yr":2013,"product_name":"LL Road Tire","s":20622.0,"avg_s":7301.0,"py":105.0},{"yr":2014,"product_name":"LL Road Tire","s":1176.0,"avg_s":7301.0,"py":20622.0},{"yr":2012,"product_name":"Long-Sleeve Logo Jersey- L","s":150.0,"avg_s":7550.0,"py":null},{"yr":2013,"product_name":"Long-Sleeve Logo Jersey- L","s":21550.0,"avg_s":7550.0,"py":150.0},{"yr":2014,"product_name":"Long-Sleeve Logo Jersey- L","s":950.0,"avg_s":7550.0,"py":21550.0},{"yr":2012,"product_name":"Long-Sleeve Logo Jersey- M","s":50.0,"avg_s":7367.0,"py":null},{"yr":2013,"product_name":"Long-Sleeve Logo Jersey- M","s":20850.0,"avg_s":7367.0,"py":50.0},{"yr":2014,"product_name":"Long-Sleeve Logo Jersey- M","s":1200.0,"avg_s":7367.0,"py":20850.0},{"yr":2013,"product_name":"Long-Sleeve Logo Jersey- S","s":20350.0,"avg_s":10725.0,"py":null},{"yr":2014,"product_name":"Long-Sleeve Logo Jersey- S","s":1100.0,"avg_s":10725.0,"py":20350.0},{"yr":2013,"product_name":"Long-Sleeve Logo Jersey- XL","s":19850.0,"avg_s":10350.0,"py":null},{"yr":2014,"product_name":"Long-Sleeve Logo Jersey- XL","s":850.0,"avg_s":10350.0,"py":19850.0},{"yr":2012,"product_name":"ML Mountain Tire","s":30.0,"avg_s":11600.0,"py":null},{"yr":2013,"product_name":"ML Mountain Tire","s":32580.0,"avg_s":11600.0,"py":30.0},{"yr":2014,"product_name":"ML Mountain Tire","s":2190.0,"avg_s":11600.0,"py":32580.0},{"yr":2012,"product_name":"ML Road Tire","s":50.0,"avg_s":7708.0,"py":null},{"yr":2013,"product_name":"ML Road Tire","s":22275.0,"avg_s":7708.0,"py":50.0},{"yr":2014,"product_name":"ML Road Tire","s":800.0,"avg_s":7708.0,"py":22275.0},{"yr":2012,"product_name":"Mountain Bottle Cage","s":110.0,"avg_s":6780.0,"py":null},{"yr":2013,"product_name":"Mountain Bottle Cage","s":19530.0,"avg_s":6780.0,"py":110.0},{"yr":2014,"product_name":"Mountain Bottle Cage","s":700.0,"avg_s":6780.0,"py":19530.0},{"yr":2012,"product_name":"Mountain Tire Tube","s":15.0,"avg_s":5155.0,"py":null},{"yr":2013,"product_name":"Mountain Tire Tube","s":14620.0,"avg_s":5155.0,"py":15.0},{"yr":2014,"product_name":"Mountain Tire Tube","s":830.0,"avg_s":5155.0,"py":14620.0},{"yr":2011,"product_name":"Mountain-100 Black- 38","s":165375.0,"avg_s":165375.0,"py":null},{"yr":2011,"product_name":"Mountain-100 Black- 42","s":151875.0,"avg_s":151875.0,"py":null},{"yr":2011,"product_name":"Mountain-100 Black- 44","s":202500.0,"avg_s":202500.0,"py":null},{"yr":2010,"product_name":"Mountain-100 Black- 48","s":3375.0,"avg_s":96188.0,"py":null},{"yr":2011,"product_name":"Mountain-100 Black- 48","s":189000.0,"avg_s":96188.0,"py":3375.0},{"yr":2010,"product_name":"Mountain-100 Silver- 38","s":3400.0,"avg_s":98600.0,"py":null},{"yr":2011,"product_name":"Mountain-100 Silver- 38","s":193800.0,"avg_s":98600.0,"py":3400.0},{"yr":2011,"product_name":"Mountain-100 Silver- 42","s":142800.0,"avg_s":142800.0,"py":null},{"yr":2010,"product_name":"Mountain-100 Silver- 44","s":10200.0,"avg_s":83300.0,"py":null},{"yr":2011,"product_name":"Mountain-100 Silver- 44","s":156400.0,"avg_s":83300.0,"py":10200.0},{"yr":2011,"product_name":"Mountain-100 Silver- 48","s":122400.0,"avg_s":122400.0,"py":null},{"yr":2011,"product_name":"Mountain-200 Black- 38","s":4098.0,"avg_s":430853.0,"py":null},{"yr":2012,"product_name":"Mountain-200 Black- 38","s":342921.0,"avg_s":430853.0,"py":4098.0},{"yr":2013,"product_name":"Mountain-200 Black- 38","s":945540.0,"avg_s":430853.0,"py":342921.0},{"yr":2012,"product_name":"Mountain-200 Black- 42","s":392343.0,"avg_s":681564.0,"py":null},{"yr":2013,"product_name":"Mountain-200 Black- 42","s":970785.0,"avg_s":681564.0,"py":392343.0},{"yr":2011,"product_name":"Mountain-200 Black- 46","s":2049.0,"avg_s":457818.0,"py":null},{"yr":2012,"product_name":"Mountain-200 Black- 46","s":423570.0,"avg_s":457818.0,"py":2049.0},{"yr":2013,"product_name":"Mountain-200 Black- 46","s":947835.0,"avg_s":457818.0,"py":423570.0},{"yr":2012,"product_name":"Mountain-200 Silver- 38","s":371954.0,"avg_s":669697.0,"py":null},{"yr":2013,"product_name":"Mountain-200 Silver- 38","s":967440.0,"avg_s":669697.0,"py":371954.0},{"yr":2011,"product_name":"Mountain-200 Silver- 42","s":2071.0,"avg_s":419123.0,"py":null},{"yr":2012,"product_name":"Mountain-200 Silver- 42","s":352817.0,"avg_s":419123.0,"py":2071.0},{"yr":2013,"product_name":"Mountain-200 Silver- 42","s":902480.0,"avg_s":419123.0,"py":352817.0},{"yr":2012,"product_name":"Mountain-200 Silver- 46","s":377669.0,"avg_s":649355.0,"py":null},{"yr":2013,"product_name":"Mountain-200 Silver- 46","s":921040.0,"avg_s":649355.0,"py":377669.0},{"yr":2013,"product_name":"Mountain-400-W Silver- 38","s":113812.0,"avg_s":113812.0,"py":null},{"yr":2012,"product_name":"Mountain-400-W Silver- 40","s":769.0,"avg_s":49216.0,"py":null},{"yr":2013,"product_name":"Mountain-400-W Silver- 40","s":97663.0,"avg_s":49216.0,"py":769.0},{"yr":2013,"product_name":"Mountain-400-W Silver- 42","s":99201.0,"avg_s":99201.0,"py":null},{"yr":2013,"product_name":"Mountain-400-W Silver- 46","s":106122.0,"avg_s":106122.0,"py":null},{"yr":2012,"product_name":"Mountain-500 Black- 40","s":540.0,"avg_s":12960.0,"py":null},{"yr":2013,"product_name":"Mountain-500 Black- 40","s":25380.0,"avg_s":12960.0,"py":540.0},{"yr":2013,"product_name":"Mountain-500 Black- 42","s":26460.0,"avg_s":26460.0,"py":null},{"yr":2013,"product_name":"Mountain-500 Black- 44","s":31320.0,"avg_s":31320.0,"py":null},{"yr":2013,"product_name":"Mountain-500 Black- 48","s":30240.0,"avg_s":30240.0,"py":null},{"yr":2013,"product_name":"Mountain-500 Black- 52","s":22140.0,"avg_s":22140.0,"py":null},{"yr":2013,"product_name":"Mountain-500 Silver- 40","s":25425.0,"avg_s":25425.0,"py":null},{"yr":2013,"product_name":"Mountain-500 Silver- 42","s":25425.0,"avg_s":25425.0,"py":null},{"yr":2012,"product_name":"Mountain-500 Silver- 44","s":565.0,"avg_s":11018.0,"py":null},{"yr":2013,"product_name":"Mountain-500 Silver- 44","s":21470.0,"avg_s":11018.0,"py":565.0},{"yr":2013,"product_name":"Mountain-500 Silver- 48","s":28250.0,"avg_s":28250.0,"py":null},{"yr":2013,"product_name":"Mountain-500 Silver- 52","s":27120.0,"avg_s":27120.0,"py":null},{"yr":2012,"product_name":"Patch Kit/8 Patches","s":8.0,"avg_s":2126.0,"py":null},{"yr":2013,"product_name":"Patch Kit/8 Patches","s":6048.0,"avg_s":2126.0,"py":8.0},{"yr":2014,"product_name":"Patch Kit/8 Patches","s":322.0,"avg_s":2126.0,"py":6048.0},{"yr":2012,"product_name":"Racing Socks- L","s":18.0,"avg_s":810.0,"py":null},{"yr":2013,"product_name":"Racing Socks- L","s":2340.0,"avg_s":810.0,"py":18.0},{"yr":2014,"product_name":"Racing Socks- L","s":72.0,"avg_s":810.0,"py":2340.0},{"yr":2013,"product_name":"Racing Socks- M","s":2529.0,"avg_s":1341.0,"py":null},{"yr":2014,"product_name":"Racing Socks- M","s":153.0,"avg_s":1341.0,"py":2529.0},{"yr":2012,"product_name":"Road Bottle Cage","s":81.0,"avg_s":5133.0,"py":null},{"yr":2013,"product_name":"Road Bottle Cage","s":15237.0,"avg_s":5133.0,"py":81.0},{"yr":2014,"product_name":"Road Bottle Cage","s":81.0,"avg_s":5133.0,"py":15237.0},{"yr":2012,"product_name":"Road Tire Tube","s":28.0,"avg_s":3167.0,"py":null},{"yr":2013,"product_name":"Road Tire Tube","s":8888.0,"avg_s":3167.0,"py":28.0},{"yr":2014,"product_name":"Road Tire Tube","s":584.0,"avg_s":3167.0,"py":8888.0},{"yr":2010,"product_name":"Road-150 Red- 44","s":3578.0,"avg_s":502709.0,"py":null},{"yr":2011,"product_name":"Road-150 Red- 44","s":1001840.0,"avg_s":502709.0,"py":3578.0},{"yr":2010,"product_name":"Road-150 Red- 48","s":7156.0,"avg_s":602893.0,"py":null},{"yr":2011,"product_name":"Road-150 Red- 48","s":1198630.0,"avg_s":602893.0,"py":7156.0},{"yr":2010,"product_name":"Road-150 Red- 52","s":3578.0,"avg_s":540278.0,"py":null},{"yr":2011,"product_name":"Road-150 Red- 52","s":1076978.0,"avg_s":540278.0,"py":3578.0},{"yr":2010,"product_name":"Road-150 Red- 56","s":3578.0,"avg_s":527755.0,"py":null},{"yr":2011,"product_name":"Road-150 Red- 56","s":1051932.0,"avg_s":527755.0,"py":3578.0},{"yr":2010,"product_name":"Road-150 Red- 62","s":7156.0,"avg_s":601104.0,"py":null},{"yr":2011,"product_name":"Road-150 Red- 62","s":1195052.0,"avg_s":601104.0,"py":7156.0},{"yr":2011,"product_name":"Road-250 Black- 44","s":6546.0,"avg_s":209461.0,"py":null},{"yr":2012,"product_name":"Road-250 Black- 44","s":279818.0,"avg_s":209461.0,"py":6546.0},{"yr":2013,"product_name":"Road-250 Black- 44","s":342020.0,"avg_s":209461.0,"py":279818.0},{"yr":2012,"product_name":"Road-250 Black- 48","s":310105.0,"avg_s":345607.0,"py":null},{"yr":2013,"product_name":"Road-250 Black- 48","s":381108.0,"avg_s":345607.0,"py":310105.0},{"yr":2011,"product_name":"Road-250 Black- 52","s":4364.0,"avg_s":244808.0,"py":null},{"yr":2012,"product_name":"Road-250 Black- 52","s":378269.0,"avg_s":244808.0,"py":4364.0},{"yr":2013,"product_name":"Road-250 Black- 52","s":351792.0,"avg_s":244808.0,"py":378269.0},{"yr":2011,"product_name":"Road-250 Black- 58","s":2182.0,"avg_s":207342.0,"py":null},{"yr":2012,"product_name":"Road-250 Black- 58","s":316912.0,"avg_s":207342.0,"py":2182.0},{"yr":2013,"product_name":"Road-250 Black- 58","s":302932.0,"avg_s":207342.0,"py":316912.0},{"yr":2011,"product_name":"Road-250 Red- 44","s":4886.0,"avg_s":175896.0,"py":null},{"yr":2012,"product_name":"Road-250 Red- 44","s":346906.0,"avg_s":175896.0,"py":4886.0},{"yr":2011,"product_name":"Road-250 Red- 48","s":7329.0,"avg_s":197883.0,"py":null},{"yr":2012,"product_name":"Road-250 Red- 48","s":388437.0,"avg_s":197883.0,"py":7329.0},{"yr":2011,"product_name":"Road-250 Red- 52","s":2443.0,"avg_s":162460.0,"py":null},{"yr":2012,"product_name":"Road-250 Red- 52","s":322476.0,"avg_s":162460.0,"py":2443.0},{"yr":2011,"product_name":"Road-250 Red- 58","s":6546.0,"avg_s":234222.0,"py":null},{"yr":2012,"product_name":"Road-250 Red- 58","s":376087.0,"avg_s":234222.0,"py":6546.0},{"yr":2013,"product_name":"Road-250 Red- 58","s":320033.0,"avg_s":234222.0,"py":376087.0},{"yr":2012,"product_name":"Road-350-W Yellow- 40","s":1701.0,"avg_s":209223.0,"py":null},{"yr":2013,"product_name":"Road-350-W Yellow- 40","s":416745.0,"avg_s":209223.0,"py":1701.0},{"yr":2012,"product_name":"Road-350-W Yellow- 42","s":5103.0,"avg_s":199868.0,"py":null},{"yr":2013,"product_name":"Road-350-W Yellow- 42","s":394632.0,"avg_s":199868.0,"py":5103.0},{"yr":2013,"product_name":"Road-350-W Yellow- 44","s":367416.0,"avg_s":367416.0,"py":null},{"yr":2012,"product_name":"Road-350-W Yellow- 48","s":1701.0,"avg_s":197316.0,"py":null},{"yr":2013,"product_name":"Road-350-W Yellow- 48","s":392931.0,"avg_s":197316.0,"py":1701.0},{"yr":2011,"product_name":"Road-550-W Yellow- 38","s":1000.0,"avg_s":97920.0,"py":null},{"yr":2012,"product_name":"Road-550-W Yellow- 38","s":71000.0,"avg_s":97920.0,"py":1000.0},{"yr":2013,"product_name":"Road-550-W Yellow- 38","s":221760.0,"avg_s":97920.0,"py":71000.0},{"yr":2012,"product_name":"Road-550-W Yellow- 40","s":68120.0,"avg_s":144940.0,"py":null},{"yr":2013,"product_name":"Road-550-W Yellow- 40","s":221760.0,"avg_s":144940.0,"py":68120.0},{"yr":2011,"product_name":"Road-550-W Yellow- 42","s":1000.0,"avg_s":111480.0,"py":null},{"yr":2012,"product_name":"Road-550-W Yellow- 42","s":68000.0,"avg_s":111480.0,"py":1000.0},{"yr":2013,"product_name":"Road-550-W Yellow- 42","s":265440.0,"avg_s":111480.0,"py":68000.0},{"yr":2012,"product_name":"Road-550-W Yellow- 44","s":78120.0,"avg_s":156100.0,"py":null},{"yr":2013,"product_name":"Road-550-W Yellow- 44","s":234080.0,"avg_s":156100.0,"py":78120.0},{"yr":2012,"product_name":"Road-550-W Yellow- 48","s":74240.0,"avg_s":141840.0,"py":null},{"yr":2013,"product_name":"Road-550-W Yellow- 48","s":209440.0,"avg_s":141840.0,"py":74240.0},{"yr":2011,"product_name":"Road-650 Black- 44","s":14679.0,"avg_s":23783.0,"py":null},{"yr":2012,"product_name":"Road-650 Black- 44","s":32886.0,"avg_s":23783.0,"py":14679.0},{"yr":2011,"product_name":"Road-650 Black- 48","s":11883.0,"avg_s":22776.0,"py":null},{"yr":2012,"product_name":"Road-650 Black- 48","s":33669.0,"avg_s":22776.0,"py":11883.0},{"yr":2011,"product_name":"Road-650 Black- 52","s":23067.0,"avg_s":33458.0,"py":null},{"yr":2012,"product_name":"Road-650 Black- 52","s":43848.0,"avg_s":33458.0,"py":23067.0},{"yr":2011,"product_name":"Road-650 Black- 58","s":12582.0,"avg_s":28998.0,"py":null},{"yr":2012,"product_name":"Road-650 Black- 58","s":45414.0,"avg_s":28998.0,"py":12582.0},{"yr":2011,"product_name":"Road-650 Black- 60","s":19572.0,"avg_s":28578.0,"py":null},{"yr":2012,"product_name":"Road-650 Black- 60","s":37584.0,"avg_s":28578.0,"py":19572.0},{"yr":2010,"product_name":"Road-650 Black- 62","s":699.0,"avg_s":16349.0,"py":null},{"yr":2011,"product_name":"Road-650 Black- 62","s":14679.0,"avg_s":16349.0,"py":699.0},{"yr":2012,"product_name":"Road-650 Black- 62","s":33669.0,"avg_s":16349.0,"py":14679.0},{"yr":2011,"product_name":"Road-650 Red- 44","s":15378.0,"avg_s":27264.0,"py":null},{"yr":2012,"product_name":"Road-650 Red- 44","s":39150.0,"avg_s":27264.0,"py":15378.0},{"yr":2011,"product_name":"Road-650 Red- 48","s":18957.0,"avg_s":33360.0,"py":null},{"yr":2012,"product_name":"Road-650 Red- 48","s":47763.0,"avg_s":33360.0,"py":18957.0},{"yr":2010,"product_name":"Road-650 Red- 52","s":699.0,"avg_s":15361.0,"py":null},{"yr":2011,"product_name":"Road-650 Red- 52","s":14064.0,"avg_s":15361.0,"py":699.0},{"yr":2012,"product_name":"Road-650 Red- 52","s":31320.0,"avg_s":15361.0,"py":14064.0},{"yr":2011,"product_name":"Road-650 Red- 58","s":13281.0,"avg_s":28173.0,"py":null},{"yr":2012,"product_name":"Road-650 Red- 58","s":43065.0,"avg_s":28173.0,"py":13281.0},{"yr":2011,"product_name":"Road-650 Red- 60","s":11883.0,"avg_s":20036.0,"py":null},{"yr":2012,"product_name":"Road-650 Red- 60","s":28188.0,"avg_s":20036.0,"py":11883.0},{"yr":2011,"product_name":"Road-650 Red- 62","s":11967.0,"avg_s":28691.0,"py":null},{"yr":2012,"product_name":"Road-650 Red- 62","s":45414.0,"avg_s":28691.0,"py":11967.0},{"yr":2012,"product_name":"Road-750 Black- 44","s":1620.0,"avg_s":97200.0,"py":null},{"yr":2013,"product_name":"Road-750 Black- 44","s":192780.0,"avg_s":97200.0,"py":1620.0},{"yr":2012,"product_name":"Road-750 Black- 48","s":1080.0,"avg_s":98010.0,"py":null},{"yr":2013,"product_name":"Road-750 Black- 48","s":194940.0,"avg_s":98010.0,"py":1080.0},{"yr":2012,"product_name":"Road-750 Black- 52","s":2160.0,"avg_s":104220.0,"py":null},{"yr":2013,"product_name":"Road-750 Black- 52","s":206280.0,"avg_s":104220.0,"py":2160.0},{"yr":2012,"product_name":"Road-750 Black- 58","s":1080.0,"avg_s":90180.0,"py":null},{"yr":2013,"product_name":"Road-750 Black- 58","s":179280.0,"avg_s":90180.0,"py":1080.0},{"yr":2012,"product_name":"Short-Sleeve Classic Jersey- L","s":108.0,"avg_s":6732.0,"py":null},{"yr":2013,"product_name":"Short-Sleeve Classic Jersey- L","s":19764.0,"avg_s":6732.0,"py":108.0},{"yr":2014,"product_name":"Short-Sleeve Classic Jersey- L","s":324.0,"avg_s":6732.0,"py":19764.0},{"yr":2012,"product_name":"Short-Sleeve Classic Jersey- M","s":54.0,"avg_s":7326.0,"py":null},{"yr":2013,"product_name":"Short-Sleeve Classic Jersey- M","s":20790.0,"avg_s":7326.0,"py":54.0},{"yr":2014,"product_name":"Short-Sleeve Classic Jersey- M","s":1134.0,"avg_s":7326.0,"py":20790.0},{"yr":2012,"product_name":"Short-Sleeve Classic Jersey- S","s":54.0,"avg_s":7308.0,"py":null},{"yr":2013,"product_name":"Short-Sleeve Classic Jersey- S","s":21384.0,"avg_s":7308.0,"py":54.0},{"yr":2014,"product_name":"Short-Sleeve Classic Jersey- S","s":486.0,"avg_s":7308.0,"py":21384.0},{"yr":2013,"product_name":"Short-Sleeve Classic Jersey- XL","s":21168.0,"avg_s":11043.0,"py":null},{"yr":2014,"product_name":"Short-Sleeve Classic Jersey- XL","s":918.0,"avg_s":11043.0,"py":21168.0},{"yr":2012,"product_name":"Sport-100 Helmet- Black","s":210.0,"avg_s":24325.0,"py":null},{"yr":2013,"product_name":"Sport-100 Helmet- Black","s":69895.0,"avg_s":24325.0,"py":210.0},{"yr":2014,"product_name":"Sport-100 Helmet- Black","s":2870.0,"avg_s":24325.0,"py":69895.0},{"yr":2012,"product_name":"Sport-100 Helmet- Blue","s":350.0,"avg_s":24792.0,"py":null},{"yr":2013,"product_name":"Sport-100 Helmet- Blue","s":71050.0,"avg_s":24792.0,"py":350.0},{"yr":2014,"product_name":"Sport-100 Helmet- Blue","s":2975.0,"avg_s":24792.0,"py":71050.0},{"yr":2012,"product_name":"Sport-100 Helmet- Red","s":350.0,"avg_s":26017.0,"py":null},{"yr":2013,"product_name":"Sport-100 Helmet- Red","s":75145.0,"avg_s":26017.0,"py":350.0},{"yr":2014,"product_name":"Sport-100 Helmet- Red","s":2555.0,"avg_s":26017.0,"py":75145.0},{"yr":2012,"product_name":"Touring Tire","s":58.0,"avg_s":9038.0,"py":null},{"yr":2013,"product_name":"Touring Tire","s":25607.0,"avg_s":9038.0,"py":58.0},{"yr":2014,"product_name":"Touring Tire","s":1450.0,"avg_s":9038.0,"py":25607.0},{"yr":2012,"product_name":"Touring Tire Tube","s":10.0,"avg_s":2478.0,"py":null},{"yr":2013,"product_name":"Touring Tire Tube","s":7010.0,"avg_s":2478.0,"py":10.0},{"yr":2014,"product_name":"Touring Tire Tube","s":415.0,"avg_s":2478.0,"py":7010.0},{"yr":2012,"product_name":"Touring-1000 Blue- 46","s":4768.0,"avg_s":210984.0,"py":null},{"yr":2013,"product_name":"Touring-1000 Blue- 46","s":417200.0,"avg_s":210984.0,"py":4768.0},{"yr":2012,"product_name":"Touring-1000 Blue- 50","s":2384.0,"avg_s":178800.0,"py":null},{"yr":2013,"product_name":"Touring-1000 Blue- 50","s":355216.0,"avg_s":178800.0,"py":2384.0},{"yr":2013,"product_name":"Touring-1000 Blue- 54","s":381440.0,"avg_s":381440.0,"py":null},{"yr":2012,"product_name":"Touring-1000 Blue- 60","s":2384.0,"avg_s":175224.0,"py":null},{"yr":2013,"product_name":"Touring-1000 Blue- 60","s":348064.0,"avg_s":175224.0,"py":2384.0},{"yr":2013,"product_name":"Touring-1000 Yellow- 46","s":410048.0,"avg_s":410048.0,"py":null},{"yr":2012,"product_name":"Touring-1000 Yellow- 50","s":4768.0,"avg_s":179992.0,"py":null},{"yr":2013,"product_name":"Touring-1000 Yellow- 50","s":355216.0,"avg_s":179992.0,"py":4768.0},{"yr":2013,"product_name":"Touring-1000 Yellow- 54","s":376672.0,"avg_s":376672.0,"py":null},{"yr":2013,"product_name":"Touring-1000 Yellow- 60","s":333760.0,"avg_s":333760.0,"py":null},{"yr":2012,"product_name":"Touring-2000 Blue- 46","s":2430.0,"avg_s":58928.0,"py":null},{"yr":2013,"product_name":"Touring-2000 Blue- 46","s":115425.0,"avg_s":58928.0,"py":2430.0},{"yr":2012,"product_name":"Touring-2000 Blue- 50","s":1215.0,"avg_s":64395.0,"py":null},{"yr":2013,"product_name":"Touring-2000 Blue- 50","s":127575.0,"avg_s":64395.0,"py":1215.0},{"yr":2013,"product_name":"Touring-2000 Blue- 54","s":106920.0,"avg_s":106920.0,"py":null},{"yr":2012,"product_name":"Touring-2000 Blue- 60","s":1215.0,"avg_s":49208.0,"py":null},{"yr":2013,"product_name":"Touring-2000 Blue- 60","s":97200.0,"avg_s":49208.0,"py":1215.0},{"yr":2013,"product_name":"Touring-3000 Blue- 44","s":39326.0,"avg_s":39326.0,"py":null},{"yr":2013,"product_name":"Touring-3000 Blue- 50","s":35616.0,"avg_s":35616.0,"py":null},{"yr":2012,"product_name":"Touring-3000 Blue- 54","s":742.0,"avg_s":20405.0,"py":null},{"yr":2013,"product_name":"Touring-3000 Blue- 54","s":40068.0,"avg_s":20405.0,"py":742.0},{"yr":2013,"product_name":"Touring-3000 Blue- 58","s":42294.0,"avg_s":42294.0,"py":null},{"yr":2013,"product_name":"Touring-3000 Blue- 62","s":47488.0,"avg_s":47488.0,"py":null},{"yr":2013,"product_name":"Touring-3000 Yellow- 44","s":43778.0,"avg_s":43778.0,"py":null},{"yr":2013,"product_name":"Touring-3000 Yellow- 50","s":43778.0,"avg_s":43778.0,"py":null},{"yr":2013,"product_name":"Touring-3000 Yellow- 54","s":35616.0,"avg_s":35616.0,"py":null},{"yr":2012,"product_name":"Touring-3000 Yellow- 58","s":1484.0,"avg_s":17437.0,"py":null},{"yr":2013,"product_name":"Touring-3000 Yellow- 58","s":33390.0,"avg_s":17437.0,"py":1484.0},{"yr":2013,"product_name":"Touring-3000 Yellow- 62","s":37100.0,"avg_s":37100.0,"py":null},{"yr":2012,"product_name":"Water Bottle - 30 oz.","s":90.0,"avg_s":7082.0,"py":null},{"yr":2013,"product_name":"Water Bottle - 30 oz.","s":20425.0,"avg_s":7082.0,"py":90.0},{"yr":2014,"product_name":"Water Bottle - 30 oz.","s":730.0,"avg_s":7082.0,"py":20425.0},{"yr":2013,"product_name":"Women's Mountain Shorts- L","s":23800.0,"avg_s":12705.0,"py":null},{"yr":2014,"product_name":"Women's Mountain Shorts- L","s":1610.0,"avg_s":12705.0,"py":23800.0},{"yr":2013,"product_name":"Women's Mountain Shorts- M","s":23380.0,"avg_s":12320.0,"py":null},{"yr":2014,"product_name":"Women's Mountain Shorts- M","s":1260.0,"avg_s":12320.0,"py":23380.0},{"yr":2013,"product_name":"Women's Mountain Shorts- S","s":20230.0,"avg_s":10640.0,"py":null},{"yr":2014,"product_name":"Women's Mountain Shorts- S","s":1050.0,"avg_s":10640.0,"py":20230.0}],"yoy_summary":[{"yr":2010,"products":10,"first_year":10,"inc":0,"dec":0},{"yr":2011,"products":37,"first_year":27,"inc":10,"dec":0},{"yr":2012,"products":80,"first_year":56,"inc":24,"dec":0},{"yr":2013,"products":102,"first_year":37,"inc":62,"dec":3},{"yr":2014,"products":42,"first_year":0,"inc":0,"dec":42}],"category":[{"category":"Bikes","sales":28316272.0},{"category":"Accessories","sales":700262.0},{"category":"Clothing","sales":339716.0}],"cost":[{"r":"Below 100","n":110,"mn":0},{"r":"100 - 500","n":101,"mn":102},{"r":"501 - 1000","n":45,"mn":598},{"r":"Above 1000","n":39,"mn":1083}],"seg":[{"seg":"New","n":14629,"sales":11086797.0,"aov":590.1,"avg_spend":758.0},{"seg":"VIP","n":1653,"sales":10760470.0,"aov":2554.11,"avg_spend":6510.0},{"seg":"Regular","n":2200,"sales":7503991.0,"aov":1611.68,"avg_spend":3411.0}],"age":[{"grp":"20-29","n":612,"sales":826189.0},{"grp":"30-39","n":6380,"sales":10427997.0},{"grp":"40-49","n":5461,"sales":9412263.0},{"grp":"50 and above","n":6012,"sales":8628805.0},{"grp":"n/a","n":17,"sales":56004.0}],"recency":[{"b":"0-3 months","n":6704,"mn":0},{"b":"4-6 months","n":4636,"mn":4},{"b":"7-12 months","n":6593,"mn":7},{"b":"13+ months","n":549,"mn":13}],"totals":[{"sales":29356250.0,"cust":18484,"orders":27659,"lines":60398,"nulld":19}]};
+const $ = s => document.querySelector(s);
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const fmtM = n => n >= 1e6 ? (n/1e6).toFixed(2)+'M' : n >= 1e3 ? (n/1e3).toFixed(1)+'k' : fmt(n);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const css = v => getComputedStyle(document.querySelector('.viz-root')).getPropertyValue(v).trim();
+const charts = [];
+
+$('#themeBtn').onclick = () => {
+  const r = document.documentElement;
+  const dark = r.dataset.theme ? r.dataset.theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
+  r.dataset.theme = dark ? 'light' : 'dark';
+  charts.forEach(c => c.rebuild());
+};
+const tip = () => ({backgroundColor:css('--surface-1'), titleColor:css('--text-primary'), bodyColor:css('--text-primary'), borderColor:css('--border'), borderWidth:1, padding:10});
+function opts(o){
+  return Object.assign({responsive:true, maintainAspectRatio:false, animation:{duration:250}, plugins:{legend:{display:false}, tooltip:tip()}}, o);
+}
+const axis = (fmtFn, grid=true) => ({grid:{display:grid, color:css('--grid')}, ticks:{color:css('--text-secondary'), callback: fmtFn}, border:{display:false}, beginAtZero:true});
+const cat = () => ({grid:{display:false}, ticks:{color:css('--text-secondary')}});
+function make(id, build){ let ch; const o={rebuild(){ if(ch) ch.destroy(); ch=new Chart(document.getElementById(id), build()); }}; o.rebuild(); charts.push(o); return o; }
+function wireSeg(id, cb){ document.querySelectorAll(`#${id} button`).forEach(b => b.onclick = () => { document.querySelectorAll(`#${id} button`).forEach(x => x.setAttribute('aria-pressed', x===b)); cb(b.dataset.k); }); }
+
+const T = D.totals[0];
+const seg = Object.fromEntries(D.seg.map(r => [r.seg, r]));
+const segN = D.seg.reduce((a,r)=>a+r.n,0), segS = D.seg.reduce((a,r)=>a+r.sales,0);
+const Y = Object.fromEntries(D.yearly.map(r => [r.y, r]));
+[['Revenue', fmtM(T.sales), 'Dec 2010 – Jan 2014'],
+ ['Customers', fmt(T.cust), fmt(T.lines)+' sales lines'],
+ ['2013 growth', '+'+Math.round(100*Y[2013].sales/Y[2012].sales-100)+'%', 'revenue vs 2012'],
+ ['Bikes share', (100*D.category[0].sales/T.sales).toFixed(1)+'%', 'of total revenue'],
+ ['VIP customers', Math.round(100*seg.VIP.n/segN)+'%', 'bring '+Math.round(100*seg.VIP.sales/segS)+'% of revenue']
+].forEach(([l,v,n]) => $('#kpis').insertAdjacentHTML('beforeend', `<div class="kpi"><div class="l">${l}</div><div class="v">${v}</div><div class="n">${n}</div></div>`));
+
+/* 1. trend */
+let metric='sales', view='monthly';
+$('#trendInsight').innerHTML = `Revenue went from <b>${fmtM(Y[2011].sales)}</b> in 2011 to <b>${fmtM(Y[2012].sales)}</b> in 2012 (−${Math.round(100-100*Y[2012].sales/Y[2011].sales)}%), then jumped to <b>${fmtM(Y[2013].sales)}</b> in 2013. Monthly customers rose from about 300 in late 2012 to over 2,000 by late 2013.`;
+const names = {sales:'Revenue', cust:'Customers'};
+const trend = make('trendChart', () => {
+  let v = D.monthly.map(r => r[metric]);
+  if (view==='running'){ let s=0; v = v.map(x => s+=x); }
+  const c = css('--s1');
+  return {type:'line', data:{labels:D.monthly.map(r=>r.m), datasets:[{data:v, borderColor:c, backgroundColor:c+'22', fill:true, borderWidth:2, pointRadius:0, pointHoverRadius:5, tension:.25}]},
+    options: opts({interaction:{mode:'index', intersect:false},
+      plugins:{legend:{display:false}, tooltip:{...tip(), callbacks:{label:x => `${names[metric]}${view==='running'?' (running total)':''}: ${fmt(x.parsed.y)}`}}},
+      scales:{x:{...cat(), ticks:{color:css('--text-secondary'), maxTicksLimit:12}}, y:axis(v=>fmtM(v))}})};
+});
+wireSeg('metricSeg', k => { metric=k; trend.rebuild(); });
+wireSeg('viewSeg', k => { view=k; trend.rebuild(); });
+$('#trendTable').innerHTML = '<tr><th>Month</th><th class="r">Revenue</th><th class="r">Customers</th></tr>' + D.monthly.map(r => `<tr><td>${esc(r.m)}</td><td class="r">${fmt(r.sales)}</td><td class="r">${fmt(r.cust)}</td></tr>`).join('');
+
+/* 2. cumulative */
+{ let run=0, pSum=0;
+  $('#yearTable').innerHTML = '<tr><th>Year</th><th class="r">Sales</th><th class="r">Running total</th><th class="r">Avg price</th><th class="r">Moving avg price</th><th>Note</th></tr>' +
+  D.yearly.map((r,i) => { run += r.sales; pSum += r.avg_price; const note = r.y==2010 ? 'Dec only' : r.y==2014 ? 'Jan only' : '';
+    return `<tr><td>${r.y}</td><td class="r">${fmt(r.sales)}</td><td class="r">${fmt(run)}</td><td class="r">${r.avg_price.toLocaleString('en-US',{minimumFractionDigits:1})}</td><td class="r">${(pSum/(i+1)).toLocaleString('en-US',{maximumFractionDigits:1, minimumFractionDigits:1})}</td><td class="muted">${note}</td></tr>`; }).join(''); }
+
+/* 3. YoY */
+const ys = D.yoy_summary;
+make('yoyChart', () => ({type:'bar', data:{labels:ys.map(r=>String(r.yr)), datasets:[
+  {label:'Increase', data:ys.map(r=>r.inc), backgroundColor:css('--s1'), borderRadius:4, maxBarThickness:28},
+  {label:'Decrease', data:ys.map(r=>r.dec), backgroundColor:css('--s2'), borderRadius:4, maxBarThickness:28},
+  {label:'First year', data:ys.map(r=>r.first_year), backgroundColor:css('--s3'), borderRadius:4, maxBarThickness:28}]},
+  options: opts({plugins:{legend:{display:false}, tooltip:{...tip(), callbacks:{label:x=>`${x.dataset.label}: ${x.parsed.y} products`}}}, scales:{x:cat(), y:axis(v=>v)}})}));
+const rows = D.yoy.map(r => ({...r, change: r.py==null ? 'First Year' : r.s>r.py ? 'Increase' : r.s<r.py ? 'Decrease' : 'No Change'}));
+[...new Set(rows.map(r=>r.yr))].forEach(y => $('#pYear').insertAdjacentHTML('beforeend', `<option>${y}</option>`));
+function renderP(){
+  const q=$('#pSearch').value.toLowerCase(), y=$('#pYear').value, c=$('#pChange').value;
+  const f = rows.filter(r => (!y || String(r.yr)===y) && (!c || r.change===c) && String(r.product_name).toLowerCase().includes(q));
+  $('#pCount').textContent = f.length + ' rows';
+  $('#pTable').innerHTML = '<tr><th>Product</th><th>Year</th><th class="r">Sales</th><th class="r">vs own average</th><th class="r">Previous year</th><th class="r">Change</th><th>Label</th></tr>' +
+    f.map(r => { const da=r.s-r.avg_s, dp=r.py==null?null:r.s-r.py;
+      return `<tr><td>${esc(r.product_name)}</td><td>${r.yr}</td><td class="r">${fmt(r.s)}</td><td class="r ${da>=0?'up':'down'}">${da>=0?'+':''}${fmt(da)}</td><td class="r">${r.py==null?'—':fmt(r.py)}</td><td class="r ${dp==null?'':dp>=0?'up':'down'}">${dp==null?'—':(dp>=0?'+':'')+fmt(dp)}</td><td><span class="pill">${r.change}</span></td></tr>`; }).join('');
+}
+['#pSearch','#pYear','#pChange'].forEach(s => $(s).addEventListener('input', renderP)); renderP();
+
+/* 4. category share */
+const tot = D.category.reduce((a,r)=>a+r.sales,0);
+$('#bikePct').textContent = (100*D.category[0].sales/tot).toFixed(2)+'%';
+make('catChart', () => ({type:'bar', data:{labels:D.category.map(r=>r.category), datasets:[{data:D.category.map(r=>+(100*r.sales/tot).toFixed(2)), backgroundColor:css('--s1'), borderRadius:4, maxBarThickness:30}]},
+  options: opts({indexAxis:'y', plugins:{legend:{display:false}, tooltip:{...tip(), callbacks:{label:x=>`${x.parsed.x}% · ${fmt(D.category[x.dataIndex].sales)}`}}},
+    scales:{x:{...axis(v=>v+'%'), max:100}, y:{grid:{display:false}, ticks:{color:css('--text-primary')}}}})}));
+
+/* 5. cost + segments */
+make('costChart', () => ({type:'bar', data:{labels:D.cost.map(r=>r.r), datasets:[{data:D.cost.map(r=>r.n), backgroundColor:css('--s1'), borderRadius:4, maxBarThickness:46}]},
+  options: opts({plugins:{legend:{display:false}, tooltip:{...tip(), callbacks:{label:x=>`${x.parsed.y} products`}}}, scales:{x:cat(), y:axis(v=>v)}})}));
+const so = ['VIP','Regular','New'].map(k=>seg[k]);
+$('#segInsight').innerHTML = `VIPs are <b>${(100*seg.VIP.n/segN).toFixed(0)}%</b> of customers but bring <b>${(100*seg.VIP.sales/segS).toFixed(0)}%</b> of revenue, with an average order of <b>${fmt(seg.VIP.aov)}</b>. <b>${(100*seg.New.n/segN).toFixed(0)}%</b> of customers are New, a retention opportunity.`;
+$('#segTable').innerHTML = '<tr><th>Segment</th><th class="r">Customers</th><th class="r">% of customers</th><th class="r">Revenue</th><th class="r">% of revenue</th><th class="r">Avg spend</th><th class="r">Avg order value</th></tr>' +
+  so.map(r => `<tr><td><b>${r.seg}</b></td><td class="r">${fmt(r.n)}</td><td class="r">${(100*r.n/segN).toFixed(1)}%</td><td class="r">${fmtM(r.sales)}</td><td class="r">${(100*r.sales/segS).toFixed(1)}%</td><td class="r">${fmt(r.avg_spend)}</td><td class="r">${fmt(r.aov)}</td></tr>`).join('');
+
+/* 6. customer report */
+let ageK='sales';
+const ages = ['20-29','30-39','40-49','50 and above'].map(g => D.age.find(r=>r.grp===g));
+const ageC = make('ageChart', () => ({type:'bar', data:{labels:ages.map(r=>r.grp), datasets:[{data:ages.map(r=>r[ageK]), backgroundColor:css('--s1'), borderRadius:4, maxBarThickness:52}]},
+  options: opts({plugins:{legend:{display:false}, tooltip:{...tip(), callbacks:{label:x=>`${fmt(ages[x.dataIndex].sales)} revenue · ${fmt(ages[x.dataIndex].n)} customers`}}}, scales:{x:cat(), y:axis(v=>ageK==='sales'?fmtM(v):fmt(v))}})}));
+wireSeg('ageSeg', k => { ageK=k; ageC.rebuild(); });
+make('recChart', () => ({type:'bar', data:{labels:D.recency.map(r=>r.b), datasets:[{data:D.recency.map(r=>r.n), backgroundColor:css('--s1'), borderRadius:4, maxBarThickness:52}]},
+  options: opts({plugins:{legend:{display:false}, tooltip:{...tip(), callbacks:{label:x=>`${fmt(x.parsed.y)} customers`}}}, scales:{x:cat(), y:axis(v=>fmt(v))}})}));
+}
+</script>
+</body>
+</html>
